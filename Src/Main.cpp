@@ -620,7 +620,6 @@ static void Print_D3D12_FEATURE_DATA_HARDWARE_SCHEDULING_QUEUE_GROUPINGS(
 }
 #endif // #ifdef USE_PREVIEW_AGILITY_SDK
 
-#if DIRECT3D_DEBUG_BREAK
 static void Print_D3D12_FEATURE_DATA_DEBUG_BREAK(const D3D12_FEATURE_DATA_DEBUG_BREAK& o)
 {
     ReportScopeObject scope(L"D3D12_FEATURE_DATA_DEBUG_BREAK");
@@ -629,7 +628,6 @@ static void Print_D3D12_FEATURE_DATA_DEBUG_BREAK(const D3D12_FEATURE_DATA_DEBUG_
     formatter.AddFieldBool(L"LiveDebuggingSupported", o.LiveDebuggingSupported);
     formatter.AddFieldBool(L"CpuSupported", o.CpuSupported);
 }
-#endif // #if DIRECT3D_DEBUG_BREAK
 
 static void Print_D3D12_FEATURE_DATA_DUMP_FILE(const D3D12_FEATURE_DATA_DUMP_FILE& o)
 {
@@ -639,15 +637,6 @@ static void Print_D3D12_FEATURE_DATA_DUMP_FILE(const D3D12_FEATURE_DATA_DUMP_FIL
     formatter.AddFieldEnum(L"DumpFileDriverTier", o.DumpFileDriverTier, Enum_D3D12_DUMP_FILE_DRIVER_TIER);
     formatter.AddFieldFlags(L"DumpFileDriverOptionsMask", o.DumpFileDriverOptionsMask, Enum_D3D12_DUMP_FILE_DRIVER_OPTIONS);
 }
-
-#if DIRECT3D_LINEAR_ALGEBRA
-static void Print_D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT(const D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT& o)
-{
-    ReportScopeObject scope(L"D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT");
-    ReportFormatter::GetInstance().AddFieldEnum(
-        L"LinearAlgebraTier", o.LinearAlgebraTier, Enum_D3D12_LINEAR_ALGEBRA_TIER);
-}
-#endif // #if DIRECT3D_LINEAR_ALGEBRA
 
 static void Print_D3D12_FEATURE_DATA_MLIR_COMPUTE_GRAPH_SUPPORT(
     const D3D12_FEATURE_DATA_MLIR_COMPUTE_GRAPH_SUPPORT& o)
@@ -677,6 +666,25 @@ static void Print_D3D12_FEATURE_DATA_EXPLICIT_PSDBS(const D3D12_FEATURE_DATA_EXP
 {
     ReportScopeObject scope(L"D3D12_FEATURE_DATA_EXPLICIT_PSDBS");
     ReportFormatter::GetInstance().AddFieldBool(L"ExplicitPsdbsSupported", o.ExplicitPsdbsSupported);
+}
+
+static void Print_D3D12_FEATURE_DATA_VARIABLE_GROUPSHARED_LIMITS(
+    const D3D12_FEATURE_DATA_VARIABLE_GROUPSHARED_LIMITS& o)
+{
+    ReportScopeObject scope(L"D3D12_FEATURE_DATA_VARIABLE_GROUPSHARED_LIMITS");
+    ReportFormatter& formatter = ReportFormatter::GetInstance();
+    formatter.AddFieldUint32(L"MaxGroupSharedMemoryPerGroupCS", o.MaxGroupSharedMemoryPerGroupCS);
+    formatter.AddFieldUint32(L"MaxGroupSharedMemoryPerGroupAS", o.MaxGroupSharedMemoryPerGroupAS);
+    formatter.AddFieldUint32(L"MaxGroupSharedMemoryPerGroupMS", o.MaxGroupSharedMemoryPerGroupMS);
+}
+
+static void Print_D3D12_FEATURE_DATA_UAV_OF_DEPTH_STENCIL(
+    const D3D12_FEATURE_DATA_UAV_OF_DEPTH_STENCIL& o)
+{
+    ReportScopeObject scope(L"D3D12_FEATURE_DATA_UAV_OF_DEPTH_STENCIL");
+    ReportFormatter& formatter = ReportFormatter::GetInstance();
+    formatter.AddFieldBool(L"UAVOfDepthStencilSupported", o.UAVOfDepthStencilSupported);
+    formatter.AddFieldBool(L"D32S8Interleaved", o.D32S8Interleaved);
 }
 
 static void Print_D3D12_FEATURE_DATA_EXISTING_HEAPS(const D3D12_FEATURE_DATA_EXISTING_HEAPS& existingHeaps)
@@ -1168,6 +1176,185 @@ void DetectTranslationLayersDevice(ID3D12Device* device)
     }
 }
 
+static void PrintLinearAlgebraOptions(ID3D12Device16* device)
+{
+    D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT linearAlgebraSupport = {};
+    if(FAILED(device->CheckFeatureSupport1(D3D12_FEATURE_LINEAR_ALGEBRA_SUPPORT,
+        &linearAlgebraSupport, sizeof(linearAlgebraSupport), D3D12SDKVersion)))
+    {
+        // Failed to query for D3D12_FEATURE_LINEAR_ALGEBRA_SUPPORT - print nothing.
+        return;
+    }
+
+    ReportFormatter& formatter = ReportFormatter::GetInstance();
+
+    {
+        ReportScopeObject scope(L"D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT");
+        formatter.AddFieldEnum(L"LinearAlgebraTier", linearAlgebraSupport.LinearAlgebraTier, Enum_D3D12_LINEAR_ALGEBRA_TIER);
+    }
+
+    // Linear Algebra not supported - printed D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT but not querying for details.
+    if(linearAlgebraSupport.LinearAlgebraTier == D3D12_LINEAR_ALGEBRA_TIER_NOT_SUPPORTED)
+        return;
+
+    ReportScopeObject scope1(L"D3D12_FEATURE_DATA_LINEAR_ALGEBRA_OPERATION_ENUMERATION");
+
+    D3D12_FEATURE_DATA_LINEAR_ALGEBRA_OPERATION_ENUMERATION operationEnumeration = {};
+    constexpr size_t NUM_ENTRIES = 0x10000;
+
+    // D3D12_LINEAR_ALGEBRA_OPERATION_TYPE_MATRIX_CONSTRUCTION
+    {
+        std::vector<D3D12_LINEAR_ALGEBRA_MATRIX_CONSTRUCTION_ENUMERATION_ENTRY> entries(NUM_ENTRIES);
+        operationEnumeration.OperationType = D3D12_LINEAR_ALGEBRA_OPERATION_TYPE_MATRIX_CONSTRUCTION;
+        operationEnumeration.NumEntries = NUM_ENTRIES;
+        operationEnumeration.MatrixConstruction = entries.data();
+        if (SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_LINEAR_ALGEBRA_OPERATION_ENUMERATION,
+            &operationEnumeration, sizeof(operationEnumeration), D3D12SDKVersion)))
+        {
+            for (uint32_t i = 0; i < operationEnumeration.NumEntries; ++i)
+            {
+                const auto& entry = entries[i];
+                
+                ReportScopeObject scope2(std::format(L"D3D12_LINEAR_ALGEBRA_MATRIX_CONSTRUCTION_ENUMERATION_ENTRY[{}]", i));
+                
+                formatter.AddFieldEnum(L"ComponentType", entry.ComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"Use", entry.Use, Enum_D3D12_LINEAR_ALGEBRA_MATRIX_USE);
+                formatter.AddFieldEnum(L"Scope", entry.Scope, Enum_D3D12_LINEAR_ALGEBRA_MATRIX_SCOPE);
+                formatter.AddFieldUint32(L"MinWaveSize", entry.MinWaveSize);
+                formatter.AddFieldUint32(L"MaxWaveSize", entry.MaxWaveSize);
+                formatter.AddFieldUint32(L"MinThreadGroupSize", entry.MinThreadGroupSize);
+                formatter.AddFieldUint32(L"MaxThreadGroupSize", entry.MaxThreadGroupSize);
+                formatter.AddFieldUint32(L"Shape.M", entry.Shape.M);
+                formatter.AddFieldUint32(L"Shape.N", entry.Shape.N);
+            }
+        }
+    }
+
+    // D3D12_LINEAR_ALGEBRA_OPERATION_TYPE_WAVE_MATRIX_MULTIPLY
+    {
+        std::vector<D3D12_LINEAR_ALGEBRA_WAVE_MATRIX_MULTIPLY_ENUMERATION_ENTRY> entries(NUM_ENTRIES);
+        operationEnumeration.OperationType = D3D12_LINEAR_ALGEBRA_OPERATION_TYPE_WAVE_MATRIX_MULTIPLY;
+        operationEnumeration.NumEntries = NUM_ENTRIES;
+        operationEnumeration.WaveMatrixMultiply = entries.data();
+        if (SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_LINEAR_ALGEBRA_OPERATION_ENUMERATION,
+            &operationEnumeration, sizeof(operationEnumeration), D3D12SDKVersion)))
+        {
+            for (uint32_t i = 0; i < operationEnumeration.NumEntries; ++i)
+            {
+                const auto& entry = entries[i];
+
+                ReportScopeObject scope2(std::format(L"D3D12_LINEAR_ALGEBRA_WAVE_MATRIX_MULTIPLY_ENUMERATION_ENTRY[{}]", i));
+
+                formatter.AddFieldUint32(L"MinWaveSize", entry.MinWaveSize);
+                formatter.AddFieldUint32(L"MaxWaveSize", entry.MaxWaveSize);
+                formatter.AddFieldEnum(L"MatrixAComponentType", entry.MatrixAComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"MatrixBComponentType", entry.MatrixBComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"AccumulatorComponentType", entry.AccumulatorComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldFlags(L"SupportFlags", entry.SupportFlags, Enum_D3D12_LINEAR_ALGEBRA_MULTIPLICATION_SUPPORT_FLAGS);
+                formatter.AddFieldUint32(L"Shape.M", entry.Shape.M);
+                formatter.AddFieldUint32(L"Shape.N", entry.Shape.N);
+            }
+        }
+    }
+
+    // D3D12_LINEAR_ALGEBRA_THREADGROUP_MATRIX_MULTIPLY_ENUMERATION_ENTRY
+    {
+        std::vector<D3D12_LINEAR_ALGEBRA_THREADGROUP_MATRIX_MULTIPLY_ENUMERATION_ENTRY> entries(NUM_ENTRIES);
+        operationEnumeration.OperationType = D3D12_LINEAR_ALGEBRA_OPERATION_TYPE_THREADGROUP_MATRIX_MULTIPLY;
+        operationEnumeration.NumEntries = NUM_ENTRIES;
+        operationEnumeration.ThreadGroupMatrixMultiply = entries.data();
+        if (SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_LINEAR_ALGEBRA_OPERATION_ENUMERATION,
+            &operationEnumeration, sizeof(operationEnumeration), D3D12SDKVersion)))
+        {
+            for (uint32_t i = 0; i < operationEnumeration.NumEntries; ++i)
+            {
+                const auto& entry = entries[i];
+
+                ReportScopeObject scope2(std::format(L"D3D12_LINEAR_ALGEBRA_THREADGROUP_MATRIX_MULTIPLY_ENUMERATION_ENTRY[{}]", i));
+
+                formatter.AddFieldUint32(L"MinWaveSize", entry.MinWaveSize);
+                formatter.AddFieldUint32(L"MaxWaveSize", entry.MaxWaveSize);
+                formatter.AddFieldEnum(L"MatrixAComponentType", entry.MatrixAComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"MatrixBComponentType", entry.MatrixBComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"AccumulatorComponentType", entry.AccumulatorComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldFlags(L"SupportFlags", entry.SupportFlags, Enum_D3D12_LINEAR_ALGEBRA_MULTIPLICATION_SUPPORT_FLAGS);
+                formatter.AddFieldUint32(L"Shape.M", entry.Shape.M);
+                formatter.AddFieldUint32(L"Shape.N", entry.Shape.N);
+                formatter.AddFieldUint32(L"MinThreadGroupSize", entry.MinThreadGroupSize);
+                formatter.AddFieldUint32(L"MaxThreadGroupSize", entry.MaxThreadGroupSize);
+                formatter.AddFieldUint32(L"PreferredThreadGroupSize", entry.PreferredThreadGroupSize);
+            }
+        }
+    }
+
+    // D3D12_LINEAR_ALGEBRA_THREAD_VECTOR_MATRIX_MULTIPLY_ENUMERATION_ENTRY
+    {
+        std::vector<D3D12_LINEAR_ALGEBRA_THREAD_VECTOR_MATRIX_MULTIPLY_ENUMERATION_ENTRY> entries(NUM_ENTRIES);
+        operationEnumeration.OperationType = D3D12_LINEAR_ALGEBRA_OPERATION_TYPE_THREAD_VECTOR_MATRIX_MULTIPLY;
+        operationEnumeration.NumEntries = NUM_ENTRIES;
+        operationEnumeration.ThreadVectorMatrixMultiply = entries.data();
+        if (SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_LINEAR_ALGEBRA_OPERATION_ENUMERATION,
+            &operationEnumeration, sizeof(operationEnumeration), D3D12SDKVersion)))
+        {
+            for (uint32_t i = 0; i < operationEnumeration.NumEntries; ++i)
+            {
+                const auto& entry = entries[i];
+
+                ReportScopeObject scope2(std::format(L"D3D12_LINEAR_ALGEBRA_THREAD_VECTOR_MATRIX_MULTIPLY_ENUMERATION_ENTRY[{}]", i));
+
+                formatter.AddFieldEnum(L"VectorInputType", entry.VectorInputType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"MatrixInputType", entry.MatrixInputType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"BiasInputType", entry.BiasInputType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"VectorResultType", entry.VectorResultType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldFlags(L"SupportFlags", entry.SupportFlags, Enum_D3D12_LINEAR_ALGEBRA_MULTIPLICATION_SUPPORT_FLAGS);
+            }
+        }
+    }
+
+    // D3D12_LINEAR_ALGEBRA_THREAD_OUTER_PRODUCT_ENUMERATION_ENTRY
+    {
+        std::vector<D3D12_LINEAR_ALGEBRA_THREAD_OUTER_PRODUCT_ENUMERATION_ENTRY> entries(NUM_ENTRIES);
+        operationEnumeration.OperationType = D3D12_LINEAR_ALGEBRA_OPERATION_TYPE_THREAD_OUTER_PRODUCT;
+        operationEnumeration.NumEntries = NUM_ENTRIES;
+        operationEnumeration.ThreadOuterProduct = entries.data();
+        if (SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_LINEAR_ALGEBRA_OPERATION_ENUMERATION,
+            &operationEnumeration, sizeof(operationEnumeration), D3D12SDKVersion)))
+        {
+            for (uint32_t i = 0; i < operationEnumeration.NumEntries; ++i)
+            {
+                const auto& entry = entries[i];
+
+                ReportScopeObject scope2(std::format(L"D3D12_LINEAR_ALGEBRA_THREAD_OUTER_PRODUCT_ENUMERATION_ENTRY[{}]", i));
+
+                formatter.AddFieldEnum(L"InputComponentType", entry.InputComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldEnum(L"ResultComponentType", entry.ResultComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+            }
+        }
+    }
+
+    // D3D12_LINEAR_ALGEBRA_ATOMIC_ACCUMULATE_STORE_ENUMERATION_ENTRY
+    {
+        std::vector<D3D12_LINEAR_ALGEBRA_ATOMIC_ACCUMULATE_STORE_ENUMERATION_ENTRY> entries(NUM_ENTRIES);
+        operationEnumeration.OperationType = D3D12_LINEAR_ALGEBRA_OPERATION_TYPE_ATOMIC_ACCUMULATE_STORE;
+        operationEnumeration.NumEntries = NUM_ENTRIES;
+        operationEnumeration.AccumulateStore = entries.data();
+        if (SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_LINEAR_ALGEBRA_OPERATION_ENUMERATION,
+            &operationEnumeration, sizeof(operationEnumeration), D3D12SDKVersion)))
+        {
+            for (uint32_t i = 0; i < operationEnumeration.NumEntries; ++i)
+            {
+                const auto& entry = entries[i];
+
+                ReportScopeObject scope2(std::format(L"D3D12_LINEAR_ALGEBRA_ATOMIC_ACCUMULATE_STORE_ENUMERATION_ENTRY[{}]", i));
+
+                formatter.AddFieldEnum(L"ComponentType", entry.ComponentType, Enum_D3D12_LINEAR_ALGEBRA_DATATYPE);
+                formatter.AddFieldBool(L"RWByteAddressBufferSupported", entry.RWByteAddressBufferSupported);
+                formatter.AddFieldBool(L"GroupSharedSupported", entry.GroupSharedSupported);
+            }
+        }
+    }
+}
+
 static void PrintDeviceOptions(ID3D12Device16* device)
 {
     if(D3D12_FEATURE_DATA_D3D12_OPTIONS1 options1 = {};
@@ -1296,13 +1483,11 @@ static void PrintDeviceOptions(ID3D12Device16* device)
            D3D12_FEATURE_USER_DEFINED_ANNOTATION, &userDefinedAnnotation, sizeof(userDefinedAnnotation), D3D12SDKVersion)))
         Print_D3D12_FEATURE_DATA_USER_DEFINED_ANNOTATION(userDefinedAnnotation);
 
-#if DIRECT3D_DEBUG_BREAK
     if(D3D12_FEATURE_DATA_DEBUG_BREAK debugBreak = {};
         SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_DEBUG_BREAK, &debugBreak, sizeof(debugBreak), D3D12SDKVersion)))
     {
         Print_D3D12_FEATURE_DATA_DEBUG_BREAK(debugBreak);
     }
-#endif
 
     if(D3D12_FEATURE_DATA_DUMP_FILE dumpFile = {};
         SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_DUMP_FILE, &dumpFile, sizeof(dumpFile), D3D12SDKVersion)))
@@ -1310,13 +1495,7 @@ static void PrintDeviceOptions(ID3D12Device16* device)
         Print_D3D12_FEATURE_DATA_DUMP_FILE(dumpFile);
     }
 
-#if DIRECT3D_LINEAR_ALGEBRA
-    if(D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT linearAlgebraSupport = {};
-        SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_LINEAR_ALGEBRA_SUPPORT, &linearAlgebraSupport, sizeof(linearAlgebraSupport), D3D12SDKVersion)))
-    {
-        Print_D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT(linearAlgebraSupport);
-    }
-#endif
+    PrintLinearAlgebraOptions(device);
 
     if(D3D12_FEATURE_DATA_MLIR_COMPUTE_GRAPH_SUPPORT mlirComputeGraphSupport = {};
         SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_MLIR_COMPUTE_GRAPH_SUPPORT,
@@ -1343,6 +1522,18 @@ static void PrintDeviceOptions(ID3D12Device16* device)
         SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_EXPLICIT_PSDBS, &explicitPsdbs, sizeof(explicitPsdbs), D3D12SDKVersion)))
     {
         Print_D3D12_FEATURE_DATA_EXPLICIT_PSDBS(explicitPsdbs);
+    }
+
+    if(D3D12_FEATURE_DATA_VARIABLE_GROUPSHARED_LIMITS variableGroupsharedLimits = {};
+        SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_VARIABLE_GROUPSHARED_LIMITS, &variableGroupsharedLimits, sizeof(variableGroupsharedLimits), D3D12SDKVersion)))
+    {
+        Print_D3D12_FEATURE_DATA_VARIABLE_GROUPSHARED_LIMITS(variableGroupsharedLimits);
+    }
+
+    if(D3D12_FEATURE_DATA_UAV_OF_DEPTH_STENCIL uavOfDepthStencil = {};
+        SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_UAV_OF_DEPTH_STENCIL, &uavOfDepthStencil, sizeof(uavOfDepthStencil), D3D12SDKVersion)))
+    {
+        Print_D3D12_FEATURE_DATA_UAV_OF_DEPTH_STENCIL(uavOfDepthStencil);
     }
 }
 

@@ -1,3 +1,8 @@
+# Version 3.22.0 (2026-12-02)
+
+- Updated DirectX 12 Agility SDK to version 1.621.0.
+  - TODO...
+
 # Version 3.21.0 (2026-10-28)
 
 Changes:
