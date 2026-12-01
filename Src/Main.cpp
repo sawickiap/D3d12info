@@ -134,6 +134,7 @@ static bool g_UseJsonPrettyPrint = true;
 static bool g_OutputFile = false;
 static bool g_PrintFormats = false;
 static bool g_PrintMetaCommands = false;
+static bool g_PrintLinearAlgebra = false;
 static bool g_PrintEnums = false;
 static bool g_PureD3D12 = false;
 #ifdef USE_PREVIEW_AGILITY_SDK
@@ -1193,8 +1194,7 @@ static void PrintLinearAlgebraOptions(ID3D12Device16* device)
         formatter.AddFieldEnum(L"LinearAlgebraTier", linearAlgebraSupport.LinearAlgebraTier, Enum_D3D12_LINEAR_ALGEBRA_TIER);
     }
 
-    // Linear Algebra not supported - printed D3D12_FEATURE_DATA_LINEAR_ALGEBRA_SUPPORT but not querying for details.
-    if(linearAlgebraSupport.LinearAlgebraTier == D3D12_LINEAR_ALGEBRA_TIER_NOT_SUPPORTED)
+    if(!g_PrintLinearAlgebra || linearAlgebraSupport.LinearAlgebraTier == D3D12_LINEAR_ALGEBRA_TIER_NOT_SUPPORTED)
         return;
 
     ReportScopeObject scope1(L"D3D12_FEATURE_DATA_LINEAR_ALGEBRA_OPERATION_ENUMERATION");
@@ -1935,6 +1935,7 @@ void PrintCommandLineSyntax()
     PrinterClass::PrintString(L"  -o --OutputFile=<FilePath>       Output to specified file.\n");
     PrinterClass::PrintString(L"  -f --Formats                     Include information about DXGI format capabilities.\n");
     PrinterClass::PrintString(L"  --MetaCommands                   Include information about meta commands.\n");
+    PrinterClass::PrintString(L"  --LinearAlgebra                  Include details about supported Linear Algebra operations.\n");
     PrinterClass::PrintString(L"  -e --Enums                       Include information about all known enums and their values.\n");
     PrinterClass::PrintString(L"  --PureD3D12                      Extract information only from D3D12 and no other sources.\n");
 #ifdef USE_PREVIEW_AGILITY_SDK
@@ -2166,6 +2167,7 @@ int wmain3(int argc, wchar_t** argv)
         CMD_LINE_OPT_OUTPUT_TO_FILE,
         CMD_LINE_OPT_FORMATS,
         CMD_LINE_OPT_META_COMMANDS,
+        CMD_LINE_OPT_LINEAR_ALGEBRA,
         CMD_LINE_OPT_ENUMS,
         CMD_LINE_OPT_PURE_D3D12,
         CMD_LINE_OPT_ENABLE_EXPERIMENTAL,
@@ -2191,6 +2193,7 @@ int wmain3(int argc, wchar_t** argv)
     cmdLineParser.RegisterOpt(CMD_LINE_OPT_FORMATS,               L"Formats",             false);
     cmdLineParser.RegisterOpt(CMD_LINE_OPT_FORMATS,               L'f',                   false);
     cmdLineParser.RegisterOpt(CMD_LINE_OPT_META_COMMANDS,         L"MetaCommands",        false);
+    cmdLineParser.RegisterOpt(CMD_LINE_OPT_LINEAR_ALGEBRA,       L"LinearAlgebra",       false);
     cmdLineParser.RegisterOpt(CMD_LINE_OPT_ENUMS,                 L"Enums",               false);
     cmdLineParser.RegisterOpt(CMD_LINE_OPT_ENUMS,                 L'e',                   false);
     cmdLineParser.RegisterOpt(CMD_LINE_OPT_PURE_D3D12,            L"PureD3D12",           false);
@@ -2273,6 +2276,9 @@ int wmain3(int argc, wchar_t** argv)
                 break;
             case CMD_LINE_OPT_META_COMMANDS:
                 g_PrintMetaCommands = true;
+                break;
+            case CMD_LINE_OPT_LINEAR_ALGEBRA:
+                g_PrintLinearAlgebra = true;
                 break;
             case CMD_LINE_OPT_ENUMS:
                 g_PrintEnums = true;

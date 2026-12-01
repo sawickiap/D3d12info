@@ -35,6 +35,7 @@ Following types of information are printed by the program:
   - Preview version of the Agility SDK is supported by a separate executable "D3d12info_preview.exe".
 - Capabilities of all the formats (off by default), e.g. whether `DXGI_FORMAT_R9G9B9E5_SHAREDEXP` can be used as a render target.
 - Available meta commands and their parameters (off by default).
+- Details of supported Linear Algebra operations (off by default).
 - Graphics driver version, fetched in a multitude of ways.
 - Basic information about the operating system, e.g. Windows version, system memory size.
 - Basic information fetched from Vulkan, focused on general GPU description and driver version.
@@ -65,6 +66,7 @@ Options:
   -o --OutputFile=<FilePath>       Output to specified file.
   -f --Formats                     Include information about DXGI format capabilities.
   --MetaCommands                   Include information about meta commands.
+  --LinearAlgebra                  Include details about supported Linear Algebra operations.
   -e --Enums                       Include information about all known enums and their values.
   --PureD3D12                      Extract information only from D3D12 and no other sources.
   -x --EnableExperimental=<on/off> Whether to enable experimental features before querying device capabilities. Default is off for D3d12info and on for D3d12info_preview.
