@@ -667,6 +667,7 @@ static void Print_D3D12_FEATURE_DATA_EXPLICIT_PSDBS(const D3D12_FEATURE_DATA_EXP
     ReportFormatter::GetInstance().AddFieldBool(L"ExplicitPsdbsSupported", o.ExplicitPsdbsSupported);
 }
 
+#ifndef USE_PREVIEW_AGILITY_SDK
 static void Print_D3D12_FEATURE_DATA_VARIABLE_GROUPSHARED_LIMITS(
     const D3D12_FEATURE_DATA_VARIABLE_GROUPSHARED_LIMITS& o)
 {
@@ -685,6 +686,7 @@ static void Print_D3D12_FEATURE_DATA_UAV_OF_DEPTH_STENCIL(
     formatter.AddFieldBool(L"UAVOfDepthStencilSupported", o.UAVOfDepthStencilSupported);
     formatter.AddFieldBool(L"D32S8Interleaved", o.D32S8Interleaved);
 }
+#endif // #ifndef USE_PREVIEW_AGILITY_SDK
 
 static void Print_D3D12_FEATURE_DATA_EXISTING_HEAPS(const D3D12_FEATURE_DATA_EXISTING_HEAPS& existingHeaps)
 {
@@ -1192,6 +1194,7 @@ static void PrintLinearAlgebraOptions(ID3D12Device16* device)
         formatter.AddFieldEnum(L"LinearAlgebraTier", linearAlgebraSupport.LinearAlgebraTier, Enum_D3D12_LINEAR_ALGEBRA_TIER);
     }
 
+#ifndef USE_PREVIEW_AGILITY_SDK
     if(!g_PrintLinearAlgebra || linearAlgebraSupport.LinearAlgebraTier == D3D12_LINEAR_ALGEBRA_TIER_NOT_SUPPORTED)
         return;
 
@@ -1351,6 +1354,7 @@ static void PrintLinearAlgebraOptions(ID3D12Device16* device)
             }
         }
     }
+#endif // #ifndef USE_PREVIEW_AGILITY_SDK
 }
 
 static void PrintDeviceOptions(ID3D12Device16* device)
@@ -1522,6 +1526,7 @@ static void PrintDeviceOptions(ID3D12Device16* device)
         Print_D3D12_FEATURE_DATA_EXPLICIT_PSDBS(explicitPsdbs);
     }
 
+#ifndef USE_PREVIEW_AGILITY_SDK
     if(D3D12_FEATURE_DATA_VARIABLE_GROUPSHARED_LIMITS variableGroupsharedLimits = {};
         SUCCEEDED(device->CheckFeatureSupport1(D3D12_FEATURE_VARIABLE_GROUPSHARED_LIMITS, &variableGroupsharedLimits, sizeof(variableGroupsharedLimits), D3D12SDKVersion)))
     {
@@ -1533,6 +1538,7 @@ static void PrintDeviceOptions(ID3D12Device16* device)
     {
         Print_D3D12_FEATURE_DATA_UAV_OF_DEPTH_STENCIL(uavOfDepthStencil);
     }
+#endif // #ifndef USE_PREVIEW_AGILITY_SDK
 }
 
 static void PrintDescriptorSizes(ID3D12Device* device)
