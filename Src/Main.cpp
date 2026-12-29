@@ -17,6 +17,8 @@ For more information, see files README.md, LICENSE.txt.
 #include "SystemData.hpp"
 #include "Utils.hpp"
 #include "VulkanData.hpp"
+#include <winternl.h> // NTSTATUS
+#include <d3dkmthk.h>
 
 #define WIDE_CHAR_STRING_HELPER(x) L ## x
 #define WIDE_CHAR_STRING(x) WIDE_CHAR_STRING_HELPER(x)
@@ -80,6 +82,7 @@ constexpr size_t BARRIER_LAYOUTS_COUNT = _countof(BARRIER_LAYOUTS);
 
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3d12.lib")
+#pragma comment(lib, "gdi32.lib") // D3DKMT
 
 #else // #if defined(AUTO_LINK_DX12)
 
@@ -1055,6 +1058,45 @@ static void PrintAdapterInterfaceSupport(IDXGIAdapter* adapter)
     }
 }
 
+static void PrintAdapterType(const LUID& luid)
+{
+    D3DKMT_OPENADAPTERFROMLUID openAdapter = {};
+    openAdapter.AdapterLuid = luid;
+    if(D3DKMTOpenAdapterFromLuid(&openAdapter) != 0)
+        return;
+
+    D3DKMT_ADAPTERTYPE type = {};
+    D3DKMT_QUERYADAPTERINFO query = {};
+    query.hAdapter = openAdapter.hAdapter;
+    query.Type = KMTQAITYPE_ADAPTERTYPE;
+    query.pPrivateDriverData = &type;
+    query.PrivateDriverDataSize = sizeof(type);
+    const NTSTATUS status = D3DKMTQueryAdapterInfo(&query);
+
+    D3DKMT_CLOSEADAPTER closeAdapter = {};
+    closeAdapter.hAdapter = openAdapter.hAdapter;
+    D3DKMTCloseAdapter(&closeAdapter);
+    if(status != 0)
+        return;
+
+    ReportScopeObject scope(L"D3DKMT_ADAPTERTYPE");
+    auto& formatter = ReportFormatter::GetInstance();
+    formatter.AddFieldBool(L"RenderSupported", type.RenderSupported != 0);
+    formatter.AddFieldBool(L"DisplaySupported", type.DisplaySupported != 0);
+    formatter.AddFieldBool(L"SoftwareDevice", type.SoftwareDevice != 0);
+    formatter.AddFieldBool(L"PostDevice", type.PostDevice != 0);
+    formatter.AddFieldBool(L"HybridDiscrete", type.HybridDiscrete != 0);
+    formatter.AddFieldBool(L"HybridIntegrated", type.HybridIntegrated != 0);
+    formatter.AddFieldBool(L"IndirectDisplayDevice", type.IndirectDisplayDevice != 0);
+    formatter.AddFieldBool(L"Paravirtualized", type.Paravirtualized != 0);
+    formatter.AddFieldBool(L"ACGSupported", type.ACGSupported != 0);
+    formatter.AddFieldBool(L"SupportSetTimingsFromVidPn", type.SupportSetTimingsFromVidPn != 0);
+    formatter.AddFieldBool(L"Detachable", type.Detachable != 0);
+    formatter.AddFieldBool(L"ComputeOnly", type.ComputeOnly != 0);
+    formatter.AddFieldBool(L"Prototype", type.Prototype != 0);
+    formatter.AddFieldBool(L"RuntimePowerManagement", type.RuntimePowerManagement != 0);
+}
+
 static void PrintAdapterData(IDXGIAdapter* adapter)
 {
     assert(adapter != nullptr);
@@ -1969,6 +2011,7 @@ static void ListAdapter(uint32_t adapterIndex, IDXGIAdapter* adapter, NvAPI_Init
     DXGI_ADAPTER_DESC desc = {};
     if(SUCCEEDED(adapter->GetDesc(&desc)))
     {
+        PrintAdapterType(desc.AdapterLuid);
 #if USE_NVAPI
         bool useNVAPI = g_ForceVendorAPI || desc.VendorId == VENDOR_ID_NVIDIA;
         if(useNVAPI && nvApi && nvApi->IsInitialized())
@@ -2042,6 +2085,7 @@ int InspectAdapter(NvAPI_Inititalize_RAII* nvApi, AGS_Initialize_RAII* ags,
     DXGI_ADAPTER_DESC desc = {};
     if(SUCCEEDED(adapter1->GetDesc(&desc)))
     {
+        PrintAdapterType(desc.AdapterLuid);
 #if USE_NVAPI
         bool useNVAPI = g_ForceVendorAPI || desc.VendorId == VENDOR_ID_NVIDIA;
         if(useNVAPI && nvApi && nvApi->IsInitialized())

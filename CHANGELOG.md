@@ -1,3 +1,15 @@
+
+# Version 3.23.0 (TBD)
+
+Changes:
+
+- Added reporting of `D3DKMT_ADAPTERTYPE` structure.
+  - Indirect-display drivers (remote and virtual monitors) register display-only adapters that DXGI reports
+    with the description of the GPU rendering for them. They duplicate the real adapter's identity.
+    To find them and exclude them when needed, check for `RenderSupported == FALSE`.
+
+Compiled with DirectX 12 Agility SDK 1.621.0 ("D3d12info.exe") / 1.722.0-preview ("D3d12info\_preview.exe"), AMD AGS 6.3.1, AMD device\_info v1.0 from 2026-06-02, NVAPI R615, Intel GPU Detect from 2025-04-28 (commit hash `649cf14acd63e1d7ad7e30d3c558fb447f9f8c5b`) - all same as the previous version.
+
 # Version 3.22.0 (2026-12-02)
 
 Changes:
